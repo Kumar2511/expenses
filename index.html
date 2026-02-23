@@ -1,0 +1,555 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Expense Calendar — Fixed Dashboard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+:root{
+  --bg:#061026; --muted:#94a3b8; --text:#e6eef8;
+  --accent:#6d28d9; --accent-2:#7c3aed; --danger:#ef4444;
+}
+*{box-sizing:border-box;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial;}
+html,body{height:100%;}
+body{margin:0;background:linear-gradient(180deg,var(--bg),#020617);color:var(--text);display:flex;justify-content:center;padding:20px;}
+.shell{width:1120px;max-width:100%;}
+.header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
+h1{margin:0;font-size:22px;}
+.controls{display:flex;gap:8px;align-items:center;}
+.btn{border:none;border-radius:8px;padding:8px 12px;cursor:pointer;background:transparent;color:var(--text);border:1px solid rgba(255,255,255,0.04);}
+.btn-primary{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:white;border:none;}
+.btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);}
+.badge{padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.03);font-size:12px;color:var(--muted);background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));}
+.layout{display:grid;grid-template-columns:2fr 1.4fr;gap:14px;}
+.card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;padding:14px;border:1px solid rgba(255,255,255,0.03);}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;margin-top:12px;}
+.day-name{text-align:center;font-size:12px;color:var(--muted);}
+.date-cell{min-height:86px;border-radius:10px;padding:8px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));border:1px solid rgba(255,255,255,0.02);cursor:pointer;display:flex;flex-direction:column;transition:transform .12s ease,box-shadow .12s;}
+.date-cell:hover{transform:translateY(-6px);box-shadow:0 18px 40px rgba(2,6,23,0.45);}
+.date-num{font-weight:700;margin-bottom:6px;font-size:13px;}
+.day-total-badge{margin-top:auto;align-self:flex-end;padding:6px 8px;border-radius:8px;background:rgba(99,102,241,0.12);font-weight:700;font-size:12px;}
+.today{box-shadow:0 0 0 3px rgba(59,130,246,0.06) inset;border:1px solid rgba(59,130,246,0.12);}
+.over-limit{box-shadow:0 0 0 3px rgba(239,68,68,0.04) inset;border:1px solid rgba(239,68,68,0.1);}
+
+/* side */
+.side-section{margin-bottom:12px;}
+.side-title{font-size:13px;color:var(--muted);margin-bottom:6px;}
+.big-text{font-size:18px;font-weight:700;}
+.table{width:100%;border-collapse:collapse;font-size:13px;}
+th,td{padding:8px 6px;border-bottom:1px dashed rgba(255,255,255,0.02);text-align:left;color:var(--text);}
+th{color:var(--muted);font-weight:700;font-size:12px;}
+.scroll-box{max-height:260px;overflow:auto;padding-right:6px;}
+.footer-actions{display:flex;gap:8px;align-items:center;}
+.small{padding:6px 8px;font-size:13px;border-radius:6px;}
+.muted-sm{font-size:12px;color:var(--muted);}
+
+/* modal & toast */
+.backdrop{position:fixed;inset:0;background:linear-gradient(180deg, rgba(2,6,23,0.6), rgba(2,6,23,0.65));display:flex;align-items:center;justify-content:center;z-index:120;opacity:0;pointer-events:none;transition:opacity .18s ease;}
+.backdrop.show{opacity:1;pointer-events:auto;}
+.modal{width:760px;max-width:96%;background:linear-gradient(180deg, rgba(6,10,30,0.98), rgba(4,8,20,0.99));border-radius:12px;padding:18px;border:1px solid rgba(255,255,255,0.03);box-shadow:0 26px 80px rgba(2,6,23,0.9);transform:translateY(12px) scale(.98);opacity:0;transition:transform .22s cubic-bezier(.2,.9,.2,1), opacity .18s;}
+.backdrop.show .modal{transform:translateY(0) scale(1);opacity:1;}
+.modal.small{width:520px;}
+.form-row{display:flex;flex-direction:column;gap:8px;margin-top:8px;}
+.form-row label{font-size:13px;color:var(--muted);margin-bottom:6px;}
+.form-row input[type="text"], .form-row input[type="number"], .form-row select{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:var(--text);font-size:14px;}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:12px;}
+.action-small{padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:var(--muted);cursor:pointer;}
+.toast{position:fixed;right:20px;bottom:18px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:999px;padding:8px 14px;font-size:13px;border:1px solid rgba(52,211,153,0.06);color:#bbf7d0;z-index:200;transform:translateY(10px);opacity:0;transition:transform .22s ease, opacity .18s;}
+.toast.show{transform:translateY(0);opacity:1;}
+@media (max-width:980px){ .layout{grid-template-columns:1fr;} .modal{width:92%;} }
+
+/* year tabs & dashboard */
+.year-tabs{display:flex;gap:8px;margin:10px 0 12px;flex-wrap:wrap;}
+.tab{padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);cursor:pointer;background:transparent;color:var(--muted);}
+.tab.active{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:white;border:none;box-shadow:0 8px 30px rgba(79,70,229,0.12);}
+.center{display:flex;align-items:center;justify-content:center;}
+</style>
+
+<!-- export libs -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body>
+<div class="shell">
+
+  <div class="header">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <h1>Expense Calendar</h1>
+      <div class="badge">Local-only • No login</div>
+    </div>
+
+    <div class="controls">
+      <button id="showCalendarBtn" class="btn btn-primary">Calendar</button>
+      <button id="showDashboardBtn" class="btn btn-ghost">Dashboard</button>
+    </div>
+  </div>
+
+  <!-- Calendar Screen -->
+  <div id="calendarScreen">
+    <div class="layout">
+      <div class="card" id="calendarCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:13px;color:var(--muted);">Month</div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button id="prevMonth" class="action-small">◀</button>
+            <div id="monthLabel" style="min-width:160px;text-align:center;font-weight:700;"></div>
+            <button id="nextMonth" class="action-small">▶</button>
+            <select id="yearSelect" style="background:transparent;color:var(--text);border-radius:8px;border:1px solid rgba(255,255,255,0.03);padding:6px 8px;font-size:13px;"></select>
+          </div>
+        </div>
+
+        <div style="margin-top:8px;font-size:13px;color:var(--muted);">Total this month: <b id="monthTotal">₹0</b></div>
+        <div class="calendar-grid" id="calendarGrid"></div>
+      </div>
+
+      <div class="card">
+        <div class="side-section">
+          <div class="side-title">Selected date</div>
+          <div class="big-text" id="selectedDateText">—</div>
+        </div>
+
+        <div class="side-section">
+          <div class="side-title">Set monthly limit</div>
+          <div style="display:flex;gap:8px;">
+            <input id="limitInput" type="number" placeholder="Limit in ₹" />
+            <button id="setLimitBtn" class="btn btn-primary">Save</button>
+          </div>
+          <div style="margin-top:8px;color:var(--muted);font-size:12px;">Limit applies to the currently viewed month.</div>
+        </div>
+
+        <div class="side-section">
+          <div class="side-title">Summary (this month)</div>
+          <div class="summary-line">Total: <b id="summaryTotal">₹0</b></div>
+          <div class="summary-line">Limit: <b id="summaryLimit">—</b></div>
+          <div class="summary-line">Balance: <b id="summaryBalance">—</b></div>
+        </div>
+
+        <div class="side-section">
+          <div class="side-title">Expenses list</div>
+          <div class="scroll-box">
+            <table class="table">
+              <thead><tr><th>Date</th><th>Reason</th><th style="text-align:right">Amount</th></tr></thead>
+              <tbody id="expenseTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;gap:8px;margin-top:10px;">
+          <div class="footer-actions">
+            <button id="clearMonthBtn" class="btn btn-ghost">Clear month</button>
+          </div>
+          <div class="footer-actions muted-sm" style="color:var(--muted);">Tip: Right-click a day to Edit</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dashboard Screen -->
+  <div id="dashboardScreen" style="display:none;">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-weight:700;">Dashboard — Months (year tabs)</div>
+        <div class="muted-sm">Click a year tab to view months. Click Open to manage and download details.</div>
+      </div>
+
+      <div style="margin-top:12px;">
+        <div id="yearTabs" class="year-tabs"></div>
+
+        <div style="margin-top:10px;">
+          <table class="table" id="dashboardTable">
+            <thead><tr><th>Month</th><th>Total</th><th>Limit</th><th>Balance</th><th>Reason Summary</th><th>Actions</th></tr></thead>
+            <tbody id="dashboardTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- modal + toast roots -->
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+
+<script>
+/* -------------------------
+  Storage + util helpers
+   ------------------------- */
+const STORAGE_KEY = 'expenseCalendar_dashboard_daybyday_v1';
+const modalRoot = document.getElementById('modalRoot'), toastRoot = document.getElementById('toastRoot');
+
+function loadData(){ try{ const raw = localStorage.getItem(STORAGE_KEY); if(!raw) return { records:{}, limits:{} }; return JSON.parse(raw); }catch(e){ console.error(e); return { records:{}, limits:{} }; } }
+function saveData(data){ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+
+function monthKey(y,m){ return `${y}-${String(m+1).padStart(2,'0')}`; }
+function dateKey(y,m,d){ return `${monthKey(y,m)}|${String(d).padStart(2,'0')}`; }
+function formatRs(n){ return '₹'+ Number(n||0).toLocaleString(); }
+function escapeHtml(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* -------------------------
+  DOM refs + state
+   ------------------------- */
+const showCalendarBtn = document.getElementById('showCalendarBtn'), showDashboardBtn = document.getElementById('showDashboardBtn');
+const calendarScreen = document.getElementById('calendarScreen'), dashboardScreen = document.getElementById('dashboardScreen');
+
+const calendarGrid = document.getElementById('calendarGrid'), monthLabel = document.getElementById('monthLabel'), yearSelect = document.getElementById('yearSelect');
+const prevMonthBtn = document.getElementById('prevMonth'), nextMonthBtn = document.getElementById('nextMonth');
+const monthTotalEl = document.getElementById('monthTotal'), selectedDateText = document.getElementById('selectedDateText');
+const limitInput = document.getElementById('limitInput'), setLimitBtn = document.getElementById('setLimitBtn'), clearMonthBtn = document.getElementById('clearMonthBtn');
+const summaryTotal = document.getElementById('summaryTotal'), summaryLimit = document.getElementById('summaryLimit'), summaryBalance = document.getElementById('summaryBalance');
+const expenseTableBody = document.getElementById('expenseTableBody');
+
+const yearTabsEl = document.getElementById('yearTabs'), dashboardTbody = document.getElementById('dashboardTbody');
+
+let state = { year:(new Date()).getFullYear(), month:(new Date()).getMonth(), data: { records:{}, limits:{} }, selectedKey:null };
+
+/* -------------------------
+  load/init
+   ------------------------- */
+function init(){
+  state.data = loadData();
+  const now = new Date();
+  state.year = now.getFullYear(); state.month = now.getMonth();
+  renderYearsSelect(); renderCalendar(); showCalendar();
+}
+init();
+
+/* -------------------------
+  Calendar rendering (no reasons)
+   ------------------------- */
+function renderYearsSelect(){
+  yearSelect.innerHTML=''; const now=(new Date()).getFullYear();
+  for(let y=now-5;y<=now+5;y++){ const opt=document.createElement('option'); opt.value=y; opt.textContent=y; if(y===state.year) opt.selected=true; yearSelect.appendChild(opt); }
+}
+
+function monthTotal(mKey){
+  let t=0;
+  Object.keys(state.data.records).forEach(k=>{ if(k.startsWith(mKey+'|')) state.data.records[k].forEach(e=> t += Number(e.amount||0)); });
+  return t;
+}
+
+function renderCalendar(){
+  calendarGrid.innerHTML='';
+  const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  DAYS.forEach(d=>{ const el=document.createElement('div'); el.className='day-name'; el.textContent=d; calendarGrid.appendChild(el); });
+  const first = new Date(state.year,state.month,1), startDay = first.getDay();
+  const daysInMonth = new Date(state.year,state.month+1,0).getDate();
+  for(let i=0;i<startDay;i++){ const blank=document.createElement('div'); blank.className='day-name'; blank.style.visibility='hidden'; calendarGrid.appendChild(blank); }
+
+  const today = new Date(); const mKey = monthKey(state.year,state.month); const total = monthTotal(mKey); const limit = state.data.limits[mKey]!=null ? Number(state.data.limits[mKey]) : null;
+
+  for(let d=1; d<=daysInMonth; d++){
+    const cell = document.createElement('div'); cell.className='date-cell';
+    if(today.getFullYear()===state.year && today.getMonth()===state.month && today.getDate()===d) cell.classList.add('today');
+
+    const dKey = dateKey(state.year,state.month,d);
+    const dn = document.createElement('div'); dn.className='date-num'; dn.textContent = d;
+
+    // compute day total only (no reasons)
+    const exps = state.data.records[dKey] ? [...state.data.records[dKey]] : [];
+    const dayTotal = exps.reduce((s,e)=> s + Number(e.amount||0), 0);
+
+    let badge = null;
+    if(dayTotal > 0){
+      badge = document.createElement('div'); badge.className='day-total-badge'; badge.textContent = formatRs(dayTotal);
+    }
+    cell.appendChild(dn); if(badge) cell.appendChild(badge);
+
+    if(limit!=null && total>limit) cell.classList.add('over-limit');
+
+    // left click = add modal; right click = edit modal
+    cell.addEventListener('click', ()=> openAddModal(dKey));
+    cell.addEventListener('contextmenu', (e)=>{ e.preventDefault(); openEditModal(dKey); });
+
+    calendarGrid.appendChild(cell);
+  }
+
+  monthLabel.textContent = new Date(state.year,state.month,1).toLocaleString(undefined,{month:'long',year:'numeric'});
+  monthTotalEl.textContent = formatRs(total);
+  renderYearsSelect(); syncSummary(); syncLimitInput(); renderTable();
+}
+
+function syncSummary(){
+  const mKey = monthKey(state.year,state.month); const total = monthTotal(mKey); const limit = state.data.limits[mKey]!=null ? Number(state.data.limits[mKey]) : null;
+  summaryTotal.textContent = formatRs(total);
+  summaryLimit.textContent = limit==null ? '—' : formatRs(limit);
+  summaryBalance.textContent = limit==null ? '—' : formatRs(limit-total);
+}
+
+function syncLimitInput(){ const mKey = monthKey(state.year,state.month); const limit = state.data.limits[mKey]!=null ? Number(state.data.limits[mKey]) : null; limitInput.value = limit==null ? '' : limit; renderTable(); }
+
+function renderTable(){
+  expenseTableBody.innerHTML=''; const mKey = monthKey(state.year,state.month); const rows=[];
+  Object.keys(state.data.records).forEach(k=>{ if(k.startsWith(mKey+'|')){ const day = k.split('|')[1]; const prettyDate = `${String(day).padStart(2,'0')}-${mKey.split('-')[1]}-${mKey.split('-')[0]}`; state.data.records[k].forEach(e=> rows.push({day:parseInt(day,10),prettyDate,reason:e.reason,amount:e.amount, ts:e.ts}) ) }});
+  rows.sort((a,b)=> b.day - a.day);
+  if(rows.length===0){ const tr=document.createElement('tr'); tr.innerHTML=`<td colspan="3" style="color:var(--muted);">No expenses yet for this month.</td>`; expenseTableBody.appendChild(tr); return; }
+  rows.forEach(r=>{ const tr=document.createElement('tr'); tr.innerHTML = `<td>${r.prettyDate}</td><td>${escapeHtml(r.reason||'–')}</td><td style="text-align:right">${formatRs(r.amount)}</td>`; expenseTableBody.appendChild(tr); });
+}
+
+/* -------------------------
+  Modals: add + edit (centered)
+   ------------------------- */
+function showBackdrop(html){
+  const backdrop = document.createElement('div'); backdrop.className='backdrop show';
+  backdrop.innerHTML = `<div class="modal">${html}</div>`;
+  modalRoot.appendChild(backdrop);
+  return backdrop;
+}
+function closeBackdrop(){ const el = modalRoot.querySelector('.backdrop'); if(el) el.remove(); }
+function showToast(msg){ const t = document.createElement('div'); t.className='toast'; t.textContent = msg; toastRoot.appendChild(t); requestAnimationFrame(()=> t.classList.add('show')); setTimeout(()=>{ t.classList.remove('show'); setTimeout(()=> t.remove(),240); },1500); }
+
+function openAddModal(dKey){
+  state.selectedKey = dKey;
+  const [mKey,day] = dKey.split('|'); const [y,mm] = mKey.split('-'); const dt = new Date(Number(y),Number(mm)-1,Number(day));
+  selectedDateText.textContent = dt.toDateString();
+  const html = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <div style="font-weight:700;">Add expense</div><div style="color:var(--muted)">${dt.toDateString()}</div>
+    </div>
+    <div class="form-row"><label>Reason</label><input id="modalReason" type="text" placeholder="e.g., Rent, Groceries, Petrol" /></div>
+    <div class="form-row"><label>Amount (₹)</label><input id="modalAmount" type="number" min="0" placeholder="0" /></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+      <div><button id="openEditBtn" class="action-small">Edit existing</button></div>
+      <div class="modal-actions"><button id="modalCancel" class="action-small">Cancel</button><button id="modalSave" class="btn btn-primary">Save</button></div>
+    </div>`;
+  const backdrop = showBackdrop(html);
+  backdrop.addEventListener('click',(e)=>{ if(e.target===backdrop) closeBackdrop(); });
+  document.getElementById('modalCancel').onclick = closeBackdrop;
+  document.getElementById('openEditBtn').onclick = ()=>{ closeBackdrop(); setTimeout(()=> openEditModal(dKey),160); };
+  document.getElementById('modalSave').onclick = ()=>{
+    const reason = document.getElementById('modalReason').value.trim() || '–';
+    const amount = Number(document.getElementById('modalAmount').value);
+    if(!amount || amount<=0){ showToast('Enter a valid amount'); return; }
+    if(!state.data.records[dKey]) state.data.records[dKey] = [];
+    state.data.records[dKey].push({ reason, amount, ts: Date.now() });
+    saveData(state.data); closeBackdrop(); renderCalendar(); showToast('Expense saved');
+  };
+}
+
+function openEditModal(dKey){
+  state.selectedKey = dKey;
+  const [mKey,day] = dKey.split('|'); const [y,mm] = mKey.split('-'); const dt = new Date(Number(y),Number(mm)-1,Number(day));
+  const entries = state.data.records[dKey] ? [...state.data.records[dKey]] : [];
+  const rowsHtml = entries.map((e, idx)=>`
+    <tr data-idx="${idx}">
+      <td style="width:60%"><input class="edit-reason" value="${escapeHtml(e.reason||'')}" style="width:100%;padding:8px;border-radius:6px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:var(--text);" /></td>
+      <td style="width:25%"><input class="edit-amount" type="number" value="${Number(e.amount||0)}" style="width:100%;padding:8px;border-radius:6px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:var(--text);" /></td>
+      <td style="white-space:nowrap;width:15%"><button class="save-row action-small">Save</button><button class="delete-row action-small" style="margin-left:6px;">Delete</button></td>
+    </tr>`).join('');
+  const html = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <div style="font-weight:700;">Edit — ${dt.toDateString()}</div>
+      <div><button id="addInlineBtn" class="action-small">+ Add</button></div>
+    </div>
+    <div style="max-height:320px;overflow:auto;margin-bottom:8px;">
+      <table style="width:100%;border-collapse:collapse;"><thead><tr><th>Reason</th><th>Amount</th><th>Actions</th></tr></thead><tbody id="editTableBody">${rowsHtml}</tbody></table>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;"><button id="closeEditBtn" class="action-small">Close</button></div>
+  `;
+  const backdrop = showBackdrop(html);
+  backdrop.addEventListener('click',(e)=>{ if(e.target===backdrop) closeBackdrop(); });
+
+  function attachRowHandlers(){
+    const tbody = document.getElementById('editTableBody');
+    if(!tbody) return;
+    tbody.querySelectorAll('tr').forEach(tr=>{
+      const idx = Number(tr.getAttribute('data-idx'));
+      const saveBtn = tr.querySelector('.save-row'); const delBtn = tr.querySelector('.delete-row');
+      saveBtn.onclick = ()=>{
+        const r = tr.querySelector('.edit-reason').value.trim() || '–';
+        const a = Number(tr.querySelector('.edit-amount').value);
+        if(!a || a<=0){ showToast('Enter valid amount'); return; }
+        state.data.records[dKey][idx].reason = r; state.data.records[dKey][idx].amount = a; saveData(state.data); renderCalendar(); showToast('Saved'); tr.style.background='rgba(34,197,94,0.04)'; setTimeout(()=> tr.style.background='',350);
+      };
+      delBtn.onclick = ()=>{
+        if(!confirm('Delete this expense?')) return;
+        state.data.records[dKey].splice(idx,1); if(state.data.records[dKey].length===0) delete state.data.records[dKey]; saveData(state.data); renderCalendar(); showToast('Deleted'); closeBackdrop();
+      };
+    });
+  }
+  attachRowHandlers();
+  document.getElementById('closeEditBtn').onclick = closeBackdrop;
+  document.getElementById('addInlineBtn').onclick = ()=>{
+    if(!state.data.records[dKey]) state.data.records[dKey]=[];
+    state.data.records[dKey].push({ reason:'–', amount:0, ts: Date.now() });
+    saveData(state.data); closeBackdrop(); setTimeout(()=> openEditModal(dKey),160);
+  };
+}
+
+/* -------------------------
+  Actions: clear month, set limit
+   ------------------------- */
+clearMonthBtn.onclick = ()=>{
+  if(!confirm('Clear all expenses for this month?')) return;
+  const mKey = monthKey(state.year,state.month);
+  Object.keys(state.data.records).forEach(k=>{ if(k.startsWith(mKey+'|')) delete state.data.records[k]; });
+  saveData(state.data); renderCalendar(); showToast('Month cleared');
+};
+
+setLimitBtn.onclick = ()=>{
+  const val = limitInput.value; const mKey = monthKey(state.year,state.month);
+  if(!val){ if(confirm('Remove limit for this month?')){ delete state.data.limits[mKey]; saveData(state.data); showToast('Limit removed'); } } else { state.data.limits[mKey] = Number(val); saveData(state.data); showToast('Limit saved'); }
+  renderCalendar();
+};
+
+/* -------------------------
+  Dashboard: year tabs + table + Open month modal with full details + export
+   ------------------------- */
+function collectAllMonths(){
+  const monthsSet = new Set();
+  Object.keys(state.data.records).forEach(k=> monthsSet.add(k.split('|')[0]) );
+  Object.keys(state.data.limits).forEach(k=> monthsSet.add(k));
+  const now = new Date();
+  for(let off=-12; off<=2; off++){ const d = new Date(now.getFullYear(), now.getMonth()+off, 1); monthsSet.add(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`); }
+  return Array.from(monthsSet);
+}
+
+function renderYearTabsAndDashboard(){
+  const monthsAll = collectAllMonths();
+  const yearsSet = new Set(monthsAll.map(mk => mk.split('-')[0]));
+  const years = Array.from(yearsSet).map(Number).sort((a,b)=> b-a);
+  yearTabsEl.innerHTML = '';
+  if(years.length===0){
+    const y = (new Date()).getFullYear();
+    const btn = document.createElement('div'); btn.className='tab active'; btn.textContent=y;
+    btn.onclick = ()=>{ state.year = y; renderYearTabsAndDashboard(); renderDashboardForYear(y); }; yearTabsEl.appendChild(btn);
+    renderDashboardForYear(y);
+    return;
+  }
+  years.forEach(y=>{
+    const btn = document.createElement('div'); btn.className='tab'; btn.textContent=y;
+    if(y===state.year) btn.classList.add('active');
+    btn.onclick = ()=>{ state.year = y; renderYearTabsAndDashboard(); renderDashboardForYear(y); };
+    yearTabsEl.appendChild(btn);
+  });
+  // render dashboard for current selected year (or first)
+  if(!years.includes(state.year)) state.year = years[0];
+  renderDashboardForYear(state.year);
+}
+
+function renderDashboardForYear(y){
+  const monthsSet = new Set();
+  Object.keys(state.data.records).forEach(k=>{ const mk=k.split('|')[0]; const yy=mk.split('-')[0]; if(Number(yy)===Number(y)) monthsSet.add(mk); });
+  Object.keys(state.data.limits).forEach(k=>{ const yy=k.split('-')[0]; if(Number(yy)===Number(y)) monthsSet.add(k); });
+  for(let m=1;m<=12;m++){ monthsSet.add(`${y}-${String(m).padStart(2,'0')}`); }
+  const months = Array.from(monthsSet).sort((a,b)=> a.localeCompare(b));
+  dashboardTbody.innerHTML = '';
+  months.forEach(mk=>{
+    const [yy,mm] = mk.split('-'); if(Number(yy)!==Number(y)) return;
+    const total = monthTotal(mk); const limit = state.data.limits[mk]!=null?Number(state.data.limits[mk]):null; const balance = limit==null? '—' : formatRs(limit - total);
+    const reasons = [];
+    Object.keys(state.data.records).forEach(k=>{ if(k.startsWith(mk+'|')) state.data.records[k].forEach(e=> { const r=String(e.reason||'').trim(); if(r) reasons.push(r); }); });
+    const uniqueReasons = Array.from(new Set(reasons.map(x=>x))).sort((a,b)=> a.localeCompare(b));
+    const reasonSummary = uniqueReasons.length ? uniqueReasons.join(', ') : '—';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${new Date(Number(yy),Number(mm)-1,1).toLocaleString(undefined,{month:'long', year:'numeric'})}</td>
+                    <td>${formatRs(total)}</td>
+                    <td>${limit==null? '—' : formatRs(limit)}</td>
+                    <td>${balance}</td>
+                    <td style="max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)">${escapeHtml(reasonSummary)}</td>
+                    <td style="white-space:nowrap"><button class="btn btn-primary small" data-m="${mk}" data-action="open">Open</button></td>`;
+    dashboardTbody.appendChild(tr);
+  });
+  dashboardTbody.querySelectorAll('button[data-action="open"]').forEach(btn=>{
+    btn.onclick = ()=>{ const mk = btn.getAttribute('data-m'); const [yy,mm]=mk.split('-'); openMonthModal(Number(yy), Number(mm)-1); };
+  });
+}
+
+/* open month modal: full day-by-day table and downloads */
+async function openMonthModal(year, month){
+  const mk = monthKey(year, month);
+  const rows = [];
+  Object.keys(state.data.records).forEach(k=>{
+    if(k.startsWith(mk+'|')){
+      const day = k.split('|')[1];
+      state.data.records[k].forEach(e=>{
+        rows.push({
+          date: `${String(day)}-${String(month+1).padStart(2,'0')}-${year}`,
+          time: new Date(e.ts).toLocaleTimeString(),
+          reason: e.reason,
+          amount: Number(e.amount||0)
+        });
+      });
+    }
+  });
+  rows.sort((a,b)=> a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+
+  const total = monthTotal(mk); const limit = state.data.limits[mk]!=null?Number(state.data.limits[mk]):null;
+  const balance = limit==null? '—' : formatRs(limit - total);
+
+  const rowsHtml = rows.map(r=>`<tr><td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.time)}</td><td>${escapeHtml(r.reason)}</td><td style="text-align:right">${formatRs(r.amount)}</td></tr>`).join('');
+  const html = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+      <div style="font-weight:800;">${new Date(year,month,1).toLocaleString(undefined,{month:'long', year:'numeric'})} — Details</div>
+      <div style="display:flex;gap:8px;">
+        <button id="downloadPdfBtn" class="btn btn-primary small">Download PDF</button>
+        <button id="downloadImgBtn" class="btn btn-ghost small">Download Image</button>
+        <button id="closeMonthModal" class="action-small">Close</button>
+      </div>
+    </div>
+    <div style="margin-bottom:8px;color:var(--muted);">Total: <b>${formatRs(total)}</b> &nbsp; Limit: <b>${limit==null? '—' : formatRs(limit)}</b> &nbsp; Balance: <b>${balance}</b></div>
+    <div style="max-height:380px;overflow:auto;border-radius:8px;padding:6px;background:rgba(255,255,255,0.01)">
+      <table style="width:100%;border-collapse:collapse;">
+        <thead><tr style="color:var(--muted)"><th style="width:20%">Date</th><th style="width:18%">Time</th><th>Reason</th><th style="text-align:right;width:16%">Amount</th></tr></thead>
+        <tbody id="monthDetailBody">${rowsHtml || `<tr><td colspan="4" style="color:var(--muted)">No entries for this month.</td></tr>`}</tbody>
+      </table>
+    </div>
+  `;
+  const backdrop = showBackdrop(html);
+  backdrop.addEventListener('click',(e)=>{ if(e.target===backdrop) closeBackdrop(); });
+  document.getElementById('closeMonthModal').onclick = closeBackdrop;
+
+  document.getElementById('downloadPdfBtn').onclick = async ()=>{
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit:'pt', format:'a4' });
+    const title = `${new Date(year,month,1).toLocaleString(undefined,{month:'long', year:'numeric'})} — Expenses`;
+    doc.setFontSize(14); doc.text(title, 40, 40);
+    const body = rows.map(r=>[r.date, r.time, r.reason, formatRs(r.amount)]);
+    doc.autoTable({
+      startY:60,
+      head:[['Date','Time','Reason','Amount']],
+      body,
+      styles: { fontSize:10 },
+      headStyles: { fillColor: [77, 43, 160] },
+      margin: { left:40, right:40 }
+    });
+    const totalY = doc.lastAutoTable ? doc.lastAutoTable.finalY + 14 : 60;
+    doc.setFontSize(12);
+    doc.text(`Total: ${formatRs(total)}`, 40, totalY + 10);
+    if(limit!=null) doc.text(`Limit: ${formatRs(limit)}  Balance: ${formatRs(limit-total)}`, 200, totalY + 10);
+    const filename = `expenses_${year}_${String(month+1).padStart(2,'0')}.pdf`;
+    doc.save(filename);
+  };
+
+  document.getElementById('downloadImgBtn').onclick = async ()=>{
+    const modal = modalRoot.querySelector('.modal');
+    if(!modal) return;
+    const canvas = await html2canvas(modal, { backgroundColor: null, scale:1.6, useCORS:true });
+    canvas.toBlob((blob)=>{
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `expenses_${year}_${String(month+1).padStart(2,'0')}.png`; document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    }, 'image/png');
+  };
+}
+
+/* -------------------------
+  Navigation between calendar & dashboard
+   ------------------------- */
+showCalendarBtn.onclick = ()=> showCalendar();
+showDashboardBtn.onclick = ()=> showDashboard();
+
+function showCalendar(){ calendarScreen.style.display=''; dashboardScreen.style.display='none'; showCalendarBtn.classList.add('btn-primary'); showCalendarBtn.classList.remove('btn-ghost'); showDashboardBtn.classList.remove('btn-primary'); showDashboardBtn.classList.add('btn-ghost'); }
+function showDashboard(){ calendarScreen.style.display='none'; dashboardScreen.style.display=''; showDashboardBtn.classList.add('btn-primary'); showDashboardBtn.classList.remove('btn-ghost'); showCalendarBtn.classList.remove('btn-primary'); showCalendarBtn.classList.add('btn-ghost'); renderYearTabsAndDashboard(); }
+
+prevMonthBtn.onclick = ()=>{ state.month--; if(state.month<0){ state.month=11; state.year--; renderYearsSelect(); } renderCalendar(); };
+nextMonthBtn.onclick = ()=>{ state.month++; if(state.month>11){ state.month=0; state.year++; renderYearsSelect(); } renderCalendar(); };
+yearSelect.onchange = e=>{ state.year = Number(e.target.value); renderCalendar(); };
+
+/* save before unload */
+window.addEventListener('beforeunload', ()=> saveData(state.data));
+</script>
+</body>
+</html>
